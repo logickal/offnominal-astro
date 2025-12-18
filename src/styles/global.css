@@ -5,9 +5,19 @@
   --color-banner: #120A0F;
   --color-offblack: #1C1019;
   --font-main: "Outfit", sans-serif;
+  --font-brand: "HurmeGeometricSans4", sans-serif;
+}
+
+@font-face {
+  font-family: "HurmeGeometricSans4";
+  src: url("../assets/fonts/Hurme-Geometric-Sans-4-W00-Thin.ttf") format("truetype");
+  font-weight: 100;
+  font-style: normal;
+  font-display: swap;
 }
 
 @layer base {
+
   html,
   body {
     @apply m-0 p-0 w-full h-full overflow-hidden;
