@@ -64,35 +64,40 @@
 		let cellSize = 12;
 		const fixedCols = 90;
 		const fixedRows = 24;
-		let grid = [];
-		let next = [];
-		let colorIndex = [];
-		let opacityMax = [];
-		let opacityPhase = [];
-		let opacityRate = [];
-		let lifeLevel = [];
+		let currentGrid = [];
+		let nextGrid = [];
+		let currentColorIndex = [];
+		let nextColorIndex = [];
+		let currentOpacityMax = [];
+		let nextOpacityMax = [];
+		let currentOpacityPhase = [];
+		let nextOpacityPhase = [];
+		let currentOpacityRate = [];
+		let nextOpacityRate = [];
 
 		function alloc() {
-			grid = new Uint8Array(cols * rows);
-			next = new Uint8Array(cols * rows);
-			colorIndex = new Uint8Array(cols * rows);
-			opacityMax = new Float32Array(cols * rows);
-			opacityPhase = new Float32Array(cols * rows);
-			opacityRate = new Float32Array(cols * rows);
-			lifeLevel = new Float32Array(cols * rows);
+			currentGrid = new Uint8Array(cols * rows);
+			nextGrid = new Uint8Array(cols * rows);
+			currentColorIndex = new Uint8Array(cols * rows);
+			nextColorIndex = new Uint8Array(cols * rows);
+			currentOpacityMax = new Float32Array(cols * rows);
+			nextOpacityMax = new Float32Array(cols * rows);
+			currentOpacityPhase = new Float32Array(cols * rows);
+			nextOpacityPhase = new Float32Array(cols * rows);
+			currentOpacityRate = new Float32Array(cols * rows);
+			nextOpacityRate = new Float32Array(cols * rows);
 		}
 
 		function seedRandom(density = 0.28) {
-			for (let i = 0; i < grid.length; i++) {
+			for (let i = 0; i < currentGrid.length; i++) {
 				const alive = rand() < density ? 1 : 0;
-				grid[i] = alive;
+				currentGrid[i] = alive;
 				if (alive) {
-					colorIndex[i] = (rand() * palette.length) | 0;
-					opacityMax[i] = 0.15 + rand() * 0.4;
-					opacityPhase[i] = rand() * 1000;
-					opacityRate[i] = 0.02 + rand() * 0.06;
+					currentColorIndex[i] = (rand() * palette.length) | 0;
+					currentOpacityMax[i] = 0.15 + rand() * 0.4;
+					currentOpacityPhase[i] = rand() * 1000;
+					currentOpacityRate[i] = 0.02 + rand() * 0.06;
 				}
-				lifeLevel[i] = alive;
 			}
 		}
 
@@ -109,7 +114,7 @@
 			rows = fixedRows;
 			cellSize = Math.min(width / cols, height / rows);
 			cellSize = Math.max(6, cellSize);
-			if (grid.length !== cols * rows) {
+			if (currentGrid.length !== cols * rows) {
 				alloc();
 				seedRandom();
 			}
@@ -126,43 +131,38 @@
 					if (!dx && !dy) continue;
 					const nx = (x + dx + cols) % cols;
 					const ny = (y + dy + rows) % rows;
-					count += grid[idx(nx, ny)];
+					count += currentGrid[idx(nx, ny)];
 				}
 			}
 			return count;
 		}
 
-		let step = 0;
 		let lastUpdate = 0;
-		let lastStir = 0;
-		let idleSteps = 0;
-		let lastLogStep = -1;
-		let lastVisibleCount = 0;
-		let lastVisibleLog = 0;
+		let transitionStart = 0;
+		let inTransition = false;
+		let startTime = 0;
 
-		function stir(reason = "periodic") {
-			const sprinkle = Math.max(6, Math.floor(grid.length * 0.004));
-			console.info("[PolygonHero] Stir", { reason, sprinkle });
+		function sprinkleInto(targetGrid, targetColor, targetOpacityMax, targetPhase, targetRate) {
+			const sprinkle = Math.max(6, Math.floor(targetGrid.length * 0.004));
 			for (let i = 0; i < sprinkle; i++) {
 				const x = (rand() * cols) | 0;
 				const y = (rand() * rows) | 0;
 				const pos = idx(x, y);
-				grid[pos] = 1;
-				colorIndex[pos] = (rand() * palette.length) | 0;
-				opacityMax[pos] = 0.15 + rand() * 0.4;
-				opacityPhase[pos] = rand() * 1000;
-				opacityRate[pos] = 0.02 + rand() * 0.06;
-				lifeLevel[pos] = 0;
+				targetGrid[pos] = 1;
+				targetColor[pos] = (rand() * palette.length) | 0;
+				targetOpacityMax[pos] = 0.15 + rand() * 0.4;
+				targetPhase[pos] = rand() * 1000;
+				targetRate[pos] = 0.02 + rand() * 0.06;
 			}
 		}
 
-		function update() {
+		function computeNext() {
 			let changed = 0;
 			let aliveCount = 0;
 			for (let y = 0; y < rows; y++) {
 				for (let x = 0; x < cols; x++) {
 					const i = idx(x, y);
-					const alive = grid[i];
+					const alive = currentGrid[i];
 					const neighbors = neighborCount(x, y);
 					let nextAlive = 0;
 					if (alive) {
@@ -170,49 +170,89 @@
 					} else {
 						nextAlive = neighbors === 3 ? 1 : 0;
 					}
-					next[i] = nextAlive;
+					nextGrid[i] = nextAlive;
 					if (nextAlive !== alive) changed++;
 					if (nextAlive) {
 						aliveCount++;
-						if (!alive) {
-							colorIndex[i] = (rand() * palette.length) | 0;
-							opacityMax[i] = 0.15 + rand() * 0.4;
-							opacityPhase[i] = rand() * 1000;
-							opacityRate[i] = 0.02 + rand() * 0.06;
-							lifeLevel[i] = 0;
+						if (alive) {
+							nextColorIndex[i] = currentColorIndex[i];
+							nextOpacityMax[i] = currentOpacityMax[i];
+							nextOpacityPhase[i] = currentOpacityPhase[i];
+							nextOpacityRate[i] = currentOpacityRate[i];
+						} else {
+							nextColorIndex[i] = (rand() * palette.length) | 0;
+							nextOpacityMax[i] = 0.15 + rand() * 0.4;
+							nextOpacityPhase[i] = rand() * 1000;
+							nextOpacityRate[i] = 0.02 + rand() * 0.06;
 						}
 					}
 				}
 			}
 
-			const temp = grid;
-			grid = next;
-			next = temp;
-			step += 1;
-
-			if (step % 1 === 0 && step !== lastLogStep) {
-				lastLogStep = step;
-				console.info("[PolygonHero] Step", {
-					step,
-					aliveCount,
-					changed,
-					idleSteps
-				});
-			}
-
-			if (changed < grid.length * 0.004) {
-				idleSteps++;
-			} else {
-				idleSteps = 0;
-			}
-
-			if (step % 90 === 0 || aliveCount < grid.length * 0.03 || idleSteps > 8) {
-				stir("threshold");
-				idleSteps = 0;
+			if (aliveCount < nextGrid.length * 0.03 || changed < nextGrid.length * 0.003) {
+				sprinkleInto(
+					nextGrid,
+					nextColorIndex,
+					nextOpacityMax,
+					nextOpacityPhase,
+					nextOpacityRate
+				);
 			}
 		}
 
-		function render(now) {
+		function swapStates() {
+			let temp = currentGrid;
+			currentGrid = nextGrid;
+			nextGrid = temp;
+			temp = currentColorIndex;
+			currentColorIndex = nextColorIndex;
+			nextColorIndex = temp;
+			temp = currentOpacityMax;
+			currentOpacityMax = nextOpacityMax;
+			nextOpacityMax = temp;
+			temp = currentOpacityPhase;
+			currentOpacityPhase = nextOpacityPhase;
+			nextOpacityPhase = temp;
+			temp = currentOpacityRate;
+			currentOpacityRate = nextOpacityRate;
+			nextOpacityRate = temp;
+		}
+
+		function drawGrid(
+			grid,
+			colorIndex,
+			opacityMax,
+			opacityPhase,
+			opacityRate,
+			weight,
+			time,
+			offsetX,
+			offsetY,
+			initialFade
+		) {
+			if (weight <= 0) return;
+			for (let y = 0; y < rows; y++) {
+				for (let x = 0; x < cols; x++) {
+					const i = idx(x, y);
+					if (!grid[i]) continue;
+					const phase = opacityPhase[i];
+					const rate = opacityRate[i];
+					const maxOpacity = opacityMax[i];
+					const fade = (Math.sin(time * rate + phase) + 1) / 2;
+					const alpha = maxOpacity * fade * weight * initialFade;
+					ctx.globalAlpha = alpha;
+					ctx.fillStyle = palette[colorIndex[i]];
+					ctx.fillRect(
+						x * cellSize + offsetX,
+						y * cellSize + offsetY,
+						cellSize,
+						cellSize
+					);
+				}
+			}
+		}
+
+		function render(now, mix) {
 			ctx.fillStyle = background;
 			ctx.fillRect(0, 0, width, height);
 
@@ -226,72 +266,57 @@
 				cellSize *
 				0.25;
 
-			const dt = Math.min(0.05, now ? now - (render.lastTime || now) : 0) / 1000;
-			render.lastTime = now;
-			let visibleCount = 0;
-			for (let y = 0; y < rows; y++) {
-				for (let x = 0; x < cols; x++) {
-					const i = idx(x, y);
-					const target = grid[i] ? 1 : 0;
-					const fadeInSpeed = 0.12;
-					const fadeOutSpeed = 0.03;
-					if (target) {
-						const fadeStep = 1 - Math.exp(-fadeInSpeed * dt);
-						lifeLevel[i] += (1 - lifeLevel[i]) * fadeStep;
-					} else {
-						const fadeStep = 1 - Math.exp(-fadeOutSpeed * dt);
-						lifeLevel[i] += (0 - lifeLevel[i]) * fadeStep;
-					}
-					const easedLevel = target ? Math.max(lifeLevel[i], 0.02) : lifeLevel[i];
-					if (easedLevel <= 0.02 && target === 0) continue;
-					visibleCount += 1;
-					const phase = opacityPhase[i];
-					const rate = opacityRate[i];
-					const maxOpacity = opacityMax[i];
-					const fade = (Math.sin(time * rate + phase) + 1) / 2;
-					const alpha = maxOpacity * fade * easedLevel;
-					ctx.globalAlpha = alpha;
-					ctx.fillStyle = palette[colorIndex[i]];
-					ctx.fillRect(
-						x * cellSize + offsetX,
-						y * cellSize + offsetY,
-						cellSize,
-						cellSize
-					);
-				}
-			}
+			const initialFade = Math.min(1, (now - startTime) / 3000);
+			const currentWeight = 1 - mix;
+			const nextWeight = mix;
+			drawGrid(
+				currentGrid,
+				currentColorIndex,
+				currentOpacityMax,
+				currentOpacityPhase,
+				currentOpacityRate,
+				currentWeight,
+				time,
+				offsetX,
+				offsetY,
+				initialFade
+			);
+			drawGrid(
+				nextGrid,
+				nextColorIndex,
+				nextOpacityMax,
+				nextOpacityPhase,
+				nextOpacityRate,
+				nextWeight,
+				time,
+				offsetX,
+				offsetY,
+				initialFade
+			);
 			ctx.globalAlpha = 1;
-			if (now - lastVisibleLog > 1000) {
-				lastVisibleLog = now;
-				console.info("[PolygonHero] Visible cells", {
-					visibleCount,
-					cols,
-					rows
-				});
-			}
-			if (lastVisibleCount && visibleCount < lastVisibleCount * 0.7) {
-				console.info("[PolygonHero] Visible drop", {
-					from: lastVisibleCount,
-					to: visibleCount
-				});
-			}
-			lastVisibleCount = visibleCount;
 		}
 
 		function tick(now) {
 			const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-			if (!reduce && now - lastUpdate > 1500) {
+			if (!startTime) startTime = now;
+			if (!reduce && !inTransition && now - lastUpdate > 5000) {
 				lastUpdate = now;
-				update();
+				computeNext();
+				transitionStart = now;
+				inTransition = true;
 			}
-			if (!reduce && now - lastStir > 6000) {
-				lastStir = now;
-				stir("periodic");
+
+			let mix = 0;
+			if (inTransition) {
+				mix = Math.min(1, (now - transitionStart) / 5000);
+				if (mix >= 1) {
+					swapStates();
+					inTransition = false;
+					mix = 0;
+				}
 			}
-			if (reduce && step === 0) {
-				console.info("[PolygonHero] Reduced motion enabled");
-			}
-			render(now);
+
+			render(now, mix);
 			requestAnimationFrame(tick);
 		}
 
