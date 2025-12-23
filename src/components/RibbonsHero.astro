@@ -57,58 +57,58 @@
 		);
 	}
 
-	/* ---------- spline helpers ---------- */
-	function catmullRomToBezier(points, closed = false) {
-		const pts = points.slice();
-		if (closed) {
-			pts.unshift(points[points.length - 1]);
-			pts.push(points[0], points[1]);
+	/* ---------- generate polygon/rectangle shapes ---------- */
+	function makePoly({ cx, cy, w, h }) {
+		const isRect = rand() < 0.5;
+		const points = [];
+
+		if (isRect) {
+			const hw = w * 0.5;
+			const hh = h * 0.5;
+			const jitterX = w * 0.12;
+			const jitterY = h * 0.12;
+			const corners = [
+				{ x: cx - hw, y: cy - hh },
+				{ x: cx + hw, y: cy - hh },
+				{ x: cx + hw, y: cy + hh },
+				{ x: cx - hw, y: cy + hh }
+			];
+			for (const corner of corners) {
+				points.push({
+					x: corner.x + (rand() - 0.5) * jitterX,
+					y: corner.y + (rand() - 0.5) * jitterY
+				});
+			}
 		} else {
-			pts.unshift(points[0]);
-			pts.push(points[points.length - 1]);
+			const sides = 5 + ((rand() * 5) | 0);
+			for (let i = 0; i < sides; i++) {
+				const angle = (i / sides) * Math.PI * 2 + (rand() - 0.5) * 0.6;
+				const rx = w * 0.35 + rand() * w * 0.25;
+				const ry = h * 0.35 + rand() * h * 0.25;
+				points.push({
+					x: cx + Math.cos(angle) * rx,
+					y: cy + Math.sin(angle) * ry
+				});
+			}
 		}
 
-		let d = `M ${points[0].x} ${points[0].y}`;
-		for (let i = 1; i < points.length; i++) {
-			const p0 = pts[i - 1],
-				p1 = pts[i],
-				p2 = pts[i + 1],
-				p3 = pts[i + 2];
-			const c1x = p1.x + (p2.x - p0.x) / 6;
-			const c1y = p1.y + (p2.y - p0.y) / 6;
-			const c2x = p2.x - (p3.x - p1.x) / 6;
-			const c2y = p2.y - (p3.y - p1.y) / 6;
-			d += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
-		}
-		return d;
-	}
-
-	/* ---------- generate “ribbon” shapes ---------- */
-	function makeRibbon({ cx, cy, w, h, bumps = 10 }) {
-		const top = [];
-		const bot = [];
-		for (let i = 0; i <= bumps; i++) {
-			const u = i / bumps;
-			const x = cx + (u - 0.5) * w;
-			const yTop = cy - h * 0.5 + (rand() - 0.5) * h * 0.15;
-			const yBot = cy + h * 0.5 + (rand() - 0.5) * h * 0.15;
-			top.push({ x, y: yTop, phase: rand() * 1000, amp: 2 + rand() * 6 });
-			bot.push({ x, y: yBot, phase: rand() * 1000, amp: 2 + rand() * 6 });
-		}
-		const ring = top.concat(bot.reverse()).map((p) => ({
+		return points.map((p) => ({
 			baseX: p.x,
 			baseY: p.y,
-			phase: p.phase,
-			amp: p.amp,
+			phase: rand() * 1000,
+			amp: 6 + rand() * 12,
 			fx: 0.4 + rand() * 1.6,
 			fy: 0.4 + rand() * 1.6
 		}));
-		return ring;
 	}
 
 	function pointsToPath(points) {
-		const pts = points.map((p) => ({ x: p.x, y: p.y }));
-		return catmullRomToBezier(pts, true) + " Z";
+		if (points.length === 0) return "";
+		let d = `M ${points[0].x} ${points[0].y}`;
+		for (let i = 1; i < points.length; i++) {
+			d += ` L ${points[i].x} ${points[i].y}`;
+		}
+		return d + " Z";
 	}
 
 	function initRibbons() {
@@ -119,17 +119,14 @@
 			console.warn("[RibbonsHero] Missing root or layer", { root, layer });
 			return;
 		}
-		console.info("[RibbonsHero] Init start");
-
-		const ribbons = [];
-		const ribbonCount = 6;
-		for (let i = 0; i < ribbonCount; i++) {
-			const ring = makeRibbon({
-				cx: 600 + (rand() - 0.5) * 200,
-				cy: 160 + (rand() - 0.5) * 60,
-				w: 900 + (rand() - 0.5) * 200,
-				h: 18 + rand() * 28,
-				bumps: 10 + ((rand() * 8) | 0)
+		const polys = [];
+		const polyCount = 14;
+		for (let i = 0; i < polyCount; i++) {
+			const ring = makePoly({
+				cx: 600 + (rand() - 0.5) * 420,
+				cy: 160 + (rand() - 0.5) * 120,
+				w: 160 + rand() * 520,
+				h: 40 + rand() * 160
 			});
 
 			const path = document.createElementNS(
@@ -137,17 +134,16 @@
 				"path"
 			);
 			path.setAttribute("fill", rand() < 0.5 ? "#f2f2f2" : "#171717");
-			path.setAttribute("opacity", (0.15 + rand() * 0.28).toFixed(3));
+			path.setAttribute("opacity", (0.12 + rand() * 0.32).toFixed(3));
 			path.setAttribute("stroke", rand() < 0.35 ? "#f2f2f2" : "none");
 			path.setAttribute(
 				"stroke-width",
 				rand() < 0.35 ? (0.6 + rand() * 0.9).toFixed(2) : "0"
 			);
 
-			ribbons.push({ ring, path, drift: 0.18 + rand() * 0.2 });
+			polys.push({ ring, path, drift: 0.18 + rand() * 0.2 });
 			layer.appendChild(path);
 		}
-		console.info("[RibbonsHero] Ribbons created", { count: ribbons.length });
 
 		for (let i = 0; i < 22; i++) {
 			const c = document.createElementNS(
@@ -168,19 +164,15 @@
 			c.dataset.amp = String(2 + rand() * 10);
 			layer.appendChild(c);
 		}
-		console.info("[RibbonsHero] Nodes created", { count: 22 });
-
 		const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-		console.info("[RibbonsHero] Reduced motion", { reduce });
 
-		let frameCount = 0;
 		function render(now) {
 			const time = now / 1000;
-			for (const r of ribbons) {
+			for (const r of polys) {
 				const t = time * r.drift;
 				const animated = r.ring.map((p) => {
-					const dx = p.amp * 1.35 * wobble(t * p.fx + p.phase);
-					const dy = p.amp * 1.35 * wobble(t * p.fy + p.phase + 33.3);
+					const dx = p.amp * 2.2 * wobble(t * p.fx + p.phase);
+					const dy = p.amp * 2.2 * wobble(t * p.fy + p.phase + 33.3);
 					return { x: p.baseX + dx, y: p.baseY + dy };
 				});
 				r.path.setAttribute("d", pointsToPath(animated));
@@ -194,20 +186,9 @@
 				const dy = amp * 0.45 * wobble(t * 0.9 + ph + 10);
 				node.style.transform = `translate(${dx}px, ${dy}px)`;
 			}
-
-			if (frameCount < 3) {
-				const d = ribbons[0]?.path?.getAttribute("d");
-				console.info("[RibbonsHero] Frame", {
-					frame: frameCount,
-					time: now,
-					firstPathLength: d ? d.length : 0
-				});
-			}
-			frameCount += 1;
 		}
 
 		if (reduce) {
-			console.info("[RibbonsHero] Rendering single frame (reduced motion)");
 			render(0);
 			return;
 		}
@@ -216,7 +197,6 @@
 			render(now);
 			requestAnimationFrame(animate);
 		}
-		console.info("[RibbonsHero] Starting animation loop");
 		requestAnimationFrame(animate);
 	}
 
