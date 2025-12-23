@@ -1,4 +1,4 @@
-<div class="polygon-hero" data-polygons-root>
+<div class="polygon-hero" data-life-root>
 	<canvas data-life-canvas aria-label="Animated cellular field"></canvas>
 </div>
 
@@ -10,6 +10,7 @@
 		place-items: center;
 		background: #0b0b0b;
 		overflow: hidden;
+		position: relative;
 	}
 
 	.polygon-hero canvas {
@@ -21,16 +22,22 @@
 		overflow: hidden;
 	}
 
+
 	@media (max-width: 640px) {
 		.polygon-hero canvas {
 			width: 100%;
 			height: 100%;
 			border-radius: 0;
 		}
+		.polygon-hero::after {
+			display: none;
+		}
 	}
 </style>
 
-<script is:inline>
+<script type="module">
+	import * as THREE from "/node_modules/three/build/three.module.js";
+
 	function mulberry32(seed) {
 		return function () {
 			let t = (seed += 0x6d2b79f5);
@@ -46,8 +53,8 @@
 	const palette = ["#f2f2f2", "#171717", "#E293E4", "#4C844A"];
 	const background = "#0b0b0b";
 
-	function initPolygons() {
-		const root = document.querySelector("[data-polygons-root]");
+	function initLifeHero() {
+		const root = document.querySelector("[data-life-root]");
 		const canvas = root?.querySelector("[data-life-canvas]");
 		if (!root || !canvas) {
 			console.warn("[LifeHero] Missing root or canvas", { root, canvas });
@@ -64,8 +71,8 @@
 		let cellWidth = 12;
 		let cellHeight = 12;
 		let cellBase = 12;
-		const fixedCols = 90;
-		const fixedRows = 24;
+		const fixedCols = 30;
+		const fixedRows = 8;
 		let currentGrid = [];
 		let nextGrid = [];
 		let currentColorIndex = [];
@@ -120,6 +127,9 @@
 			if (currentGrid.length !== cols * rows) {
 				alloc();
 				seedRandom();
+			}
+			if (three) {
+				three.resize(width, height, canvas.width, canvas.height);
 			}
 		}
 
@@ -320,17 +330,107 @@
 			}
 
 			render(now, mix);
+			if (three) {
+				three.render(now / 1000);
+			}
 			requestAnimationFrame(tick);
 		}
 
+		const three = initThree(root, canvas);
 		resize();
 		requestAnimationFrame(tick);
 		window.addEventListener("resize", resize);
 	}
 
 	if (document.readyState === "loading") {
-		document.addEventListener("DOMContentLoaded", initPolygons, { once: true });
+		document.addEventListener("DOMContentLoaded", initLifeHero, { once: true });
 	} else {
-		initPolygons();
+		initLifeHero();
+	}
+
+	function initThree(root, sourceCanvas) {
+		const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+		renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+		renderer.domElement.style.position = "absolute";
+		renderer.domElement.style.inset = "0";
+		renderer.domElement.style.width = "100%";
+		renderer.domElement.style.height = "100%";
+		renderer.domElement.style.pointerEvents = "none";
+		root.appendChild(renderer.domElement);
+
+		const scene = new THREE.Scene();
+		const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+		const texture = new THREE.CanvasTexture(sourceCanvas);
+		texture.minFilter = THREE.LinearFilter;
+		texture.magFilter = THREE.LinearFilter;
+
+		const uniforms = {
+			uTexture: { value: texture },
+			uTime: { value: 0 },
+			uResolution: { value: new THREE.Vector2(1, 1) },
+			uScale: { value: 4.0 },
+			uIntensity: { value: 0.006 }
+		};
+
+		const material = new THREE.ShaderMaterial({
+			uniforms,
+			transparent: true,
+			vertexShader: `
+				varying vec2 vUv;
+				void main() {
+					vUv = uv;
+					gl_Position = vec4(position.xy, 0.0, 1.0);
+				}
+			`,
+			fragmentShader: `
+				precision highp float;
+				varying vec2 vUv;
+				uniform sampler2D uTexture;
+				uniform float uTime;
+				uniform vec2 uResolution;
+				uniform float uScale;
+				uniform float uIntensity;
+
+				vec2 hexGrid(vec2 uv) {
+					float s = uScale;
+					vec2 p = uv * s;
+					vec2 r = vec2(1.0, 1.7320508);
+					vec2 h = r * 0.5;
+					vec2 a = mod(p, r) - h;
+					vec2 b = mod(p - h, r) - h;
+					return (dot(a, a) < dot(b, b)) ? a : b;
+				}
+
+				void main() {
+					vec2 uv = vUv;
+					vec2 cell = hexGrid(uv + vec2(sin(uTime * 0.05), cos(uTime * 0.04)) * 0.02);
+					float dist = length(cell);
+					float edge = smoothstep(0.495, 0.492, dist);
+					vec2 offset = normalize(cell + 0.0001) * uIntensity * edge;
+					vec3 color = texture2D(uTexture, uv + offset).rgb;
+					float glass = smoothstep(0.0, 0.2, edge);
+					color += glass * 0.02;
+					gl_FragColor = vec4(color, 0.8);
+				}
+			`
+		});
+
+		const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+		scene.add(mesh);
+
+		function resize(width, height, canvasWidth, canvasHeight) {
+			renderer.setSize(width, height, false);
+			texture.needsUpdate = true;
+			uniforms.uResolution.value.set(canvasWidth, canvasHeight);
+		}
+
+		function render(time) {
+			uniforms.uTime.value = time;
+			texture.needsUpdate = true;
+			renderer.render(scene, camera);
+		}
+
+		return { resize, render };
 	}
 </script>
