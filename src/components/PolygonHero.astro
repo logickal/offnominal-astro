@@ -1,13 +1,5 @@
 <div class="polygon-hero" data-polygons-root>
-	<svg
-		viewBox="0 0 1200 320"
-		xmlns="http://www.w3.org/2000/svg"
-		role="img"
-		aria-label="Animated abstract ribbons"
-	>
-		<rect width="1200" height="320" fill="#0b0b0b" />
-		<g data-polygons-layer></g>
-	</svg>
+	<canvas data-life-canvas aria-label="Animated cellular field"></canvas>
 </div>
 
 <style>
@@ -20,26 +12,25 @@
 		overflow: hidden;
 	}
 
-	.polygon-hero svg {
+	.polygon-hero canvas {
 		width: 110%;
 		height: 110%;
 		max-width: none;
 		max-height: none;
-		transform: translateZ(0);
 		border-radius: 18px;
 		overflow: hidden;
 	}
 
 	@media (max-width: 640px) {
-		.polygon-hero svg {
+		.polygon-hero canvas {
 			width: 100%;
+			height: 100%;
 			border-radius: 0;
 		}
 	}
 </style>
 
 <script is:inline>
-	/* ---------- seeded RNG (repeatable) ---------- */
 	function mulberry32(seed) {
 		return function () {
 			let t = (seed += 0x6d2b79f5);
@@ -48,262 +39,265 @@
 			return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 		};
 	}
+
 	const seed = (new URLSearchParams(location.search).get("seed") | 0) || 12345;
 	const rand = mulberry32(seed);
 
-	/* ---------- smooth wobble (cheap “noise”) ---------- */
-	function wobble(t) {
-		return (
-			(Math.sin(t) +
-				0.6 * Math.sin(t * 0.73 + 1.7) +
-				0.35 * Math.sin(t * 1.31 + 0.2)) /
-			1.95
-		);
-	}
-
-	/* ---------- generate polygon/rectangle shapes ---------- */
-	function makePoly({ cx, cy, w, h }) {
-		const isRect = rand() < 0.5;
-		const points = [];
-
-		if (isRect) {
-			const hw = w * 0.5;
-			const hh = h * 0.5;
-			const jitterX = w * 0.12;
-			const jitterY = h * 0.12;
-			const corners = [
-				{ x: cx - hw, y: cy - hh },
-				{ x: cx + hw, y: cy - hh },
-				{ x: cx + hw, y: cy + hh },
-				{ x: cx - hw, y: cy + hh }
-			];
-			for (const corner of corners) {
-				points.push({
-					x: corner.x + (rand() - 0.5) * jitterX,
-					y: corner.y + (rand() - 0.5) * jitterY
-				});
-			}
-		} else {
-			const sides = 5 + ((rand() * 5) | 0);
-			for (let i = 0; i < sides; i++) {
-				const angle = (i / sides) * Math.PI * 2 + (rand() - 0.5) * 0.6;
-				const rx = w * 0.35 + rand() * w * 0.25;
-				const ry = h * 0.35 + rand() * h * 0.25;
-				points.push({
-					x: cx + Math.cos(angle) * rx,
-					y: cy + Math.sin(angle) * ry
-				});
-			}
-		}
-
-		return points.map((p) => ({
-			baseX: p.x,
-			baseY: p.y,
-			phase: rand() * 1000,
-			amp: 6 + rand() * 12,
-			fx: 0.4 + rand() * 1.6,
-			fy: 0.4 + rand() * 1.6
-		}));
-	}
-
-	function pointsToPath(points) {
-		if (points.length === 0) return "";
-		let d = `M ${points[0].x} ${points[0].y}`;
-		for (let i = 1; i < points.length; i++) {
-			d += ` L ${points[i].x} ${points[i].y}`;
-		}
-		return d + " Z";
-	}
+	const palette = ["#f2f2f2", "#171717", "#E293E4", "#4C844A"];
+	const background = "#0b0b0b";
 
 	function initPolygons() {
 		const root = document.querySelector("[data-polygons-root]");
-		const layer = root?.querySelector("[data-polygons-layer]");
-
-		if (!root || !layer) {
-			console.warn("[PolygonHero] Missing root or layer", { root, layer });
+		const canvas = root?.querySelector("[data-life-canvas]");
+		if (!root || !canvas) {
+			console.warn("[PolygonHero] Missing root or canvas", { root, canvas });
 			return;
 		}
-		const polys = [];
-		const polyCount = 14;
-		let highlightRemaining = (rand() * 5) | 0;
-		let greenRemaining = 1 + ((rand() * 3) | 0);
-		let circleHighlightRemaining = (rand() * 5) | 0;
-		let circleGreenRemaining = 1 + ((rand() * 3) | 0);
-		for (let i = 0; i < polyCount; i++) {
-			const ring = makePoly({
-				cx: 600 + (rand() - 0.5) * 420,
-				cy: 160 + (rand() - 0.5) * 120,
-				w: 160 + rand() * 520,
-				h: 40 + rand() * 160
-			});
 
-			const path = document.createElementNS(
-				"http://www.w3.org/2000/svg",
-				"path"
-			);
-			const remaining = polyCount - i;
-			let fill = rand() < 0.5 ? "#f2f2f2" : "#171717";
-			const useGreen =
-				greenRemaining > 0 && rand() < greenRemaining / remaining;
-			if (useGreen) {
-				greenRemaining -= 1;
-				fill = "#4C844A";
-			} else {
-				const useHighlight =
-					highlightRemaining > 0 &&
-					rand() < highlightRemaining / remaining;
-				if (useHighlight) {
-					highlightRemaining -= 1;
-					fill = "#E293E4";
-				}
-			}
-			path.setAttribute(
-				"fill",
-				fill
-			);
-			const baseOpacity = 0.12 + rand() * 0.32;
-			path.setAttribute("opacity", baseOpacity.toFixed(3));
-			path.dataset.opacityBase = String(baseOpacity);
-			path.dataset.opacityPhase = String(rand() * 1000);
-			path.dataset.opacityRate = String(0.03 + rand() * 0.05);
-			path.setAttribute("stroke", rand() < 0.35 ? "#f2f2f2" : "none");
-			path.setAttribute(
-				"stroke-width",
-				rand() < 0.35 ? (0.6 + rand() * 0.9).toFixed(2) : "0"
-			);
+		const ctx = canvas.getContext("2d", { alpha: false });
+		if (!ctx) return;
 
-			polys.push({ ring, path, drift: 0.18 + rand() * 0.2 });
-			layer.appendChild(path);
+		let width = 0;
+		let height = 0;
+		let cols = 0;
+		let rows = 0;
+		let cellSize = 12;
+		const fixedCols = 90;
+		const fixedRows = 24;
+		let grid = [];
+		let next = [];
+		let colorIndex = [];
+		let opacityMax = [];
+		let opacityPhase = [];
+		let opacityRate = [];
+		let lifeLevel = [];
+
+		function alloc() {
+			grid = new Uint8Array(cols * rows);
+			next = new Uint8Array(cols * rows);
+			colorIndex = new Uint8Array(cols * rows);
+			opacityMax = new Float32Array(cols * rows);
+			opacityPhase = new Float32Array(cols * rows);
+			opacityRate = new Float32Array(cols * rows);
+			lifeLevel = new Float32Array(cols * rows);
 		}
 
-		for (let i = 0; i < 22; i++) {
-			const c = document.createElementNS(
-				"http://www.w3.org/2000/svg",
-				"circle"
-			);
-			const x = 140 + rand() * 920;
-			const y = 60 + rand() * 200;
-			const r = 1.5 + rand() * 4.5;
-			const circleRemaining = 22 - i;
-			let circleFill = "#f2f2f2";
-			const useCircleGreen =
-				circleGreenRemaining > 0 &&
-				rand() < circleGreenRemaining / circleRemaining;
-			if (useCircleGreen) {
-				circleGreenRemaining -= 1;
-				circleFill = "#4C844A";
-			} else {
-				const useCircleHighlight =
-					circleHighlightRemaining > 0 &&
-					rand() < circleHighlightRemaining / circleRemaining;
-				if (useCircleHighlight) {
-					circleHighlightRemaining -= 1;
-					circleFill = "#E293E4";
+		function seedRandom(density = 0.28) {
+			for (let i = 0; i < grid.length; i++) {
+				const alive = rand() < density ? 1 : 0;
+				grid[i] = alive;
+				if (alive) {
+					colorIndex[i] = (rand() * palette.length) | 0;
+					opacityMax[i] = 0.15 + rand() * 0.4;
+					opacityPhase[i] = rand() * 1000;
+					opacityRate[i] = 0.02 + rand() * 0.06;
+				}
+				lifeLevel[i] = alive;
+			}
+		}
+
+		function resize() {
+			const rect = root.getBoundingClientRect();
+			width = Math.max(1, Math.floor(rect.width));
+			height = Math.max(1, Math.floor(rect.height));
+			const dpr = Math.min(window.devicePixelRatio || 1, 2);
+			canvas.width = Math.floor(width * dpr);
+			canvas.height = Math.floor(height * dpr);
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+			cols = fixedCols;
+			rows = fixedRows;
+			cellSize = Math.min(width / cols, height / rows);
+			cellSize = Math.max(6, cellSize);
+			if (grid.length !== cols * rows) {
+				alloc();
+				seedRandom();
+			}
+		}
+
+		function idx(x, y) {
+			return y * cols + x;
+		}
+
+		function neighborCount(x, y) {
+			let count = 0;
+			for (let dy = -1; dy <= 1; dy++) {
+				for (let dx = -1; dx <= 1; dx++) {
+					if (!dx && !dy) continue;
+					const nx = (x + dx + cols) % cols;
+					const ny = (y + dy + rows) % rows;
+					count += grid[idx(nx, ny)];
 				}
 			}
-			c.setAttribute("cx", x);
-			c.setAttribute("cy", y);
-			c.setAttribute("r", r);
-			c.setAttribute("fill", circleFill);
-			const circleOpacityMax = 0.2 + rand() * 0.35;
-			const startInvisible = rand() < 0.35;
-			c.setAttribute("opacity", (startInvisible ? 0 : circleOpacityMax).toFixed(3));
-			c.dataset.opacityMax = String(circleOpacityMax);
-			c.dataset.opacityPhase = String((startInvisible ? rand() * 200 : rand() * 1000) + (startInvisible ? 6 : 0));
-			c.dataset.opacityRate = String(0.03 + rand() * 0.05);
-			c.dataset.phase = String(rand() * 1000);
-			c.dataset.amp = String(2 + rand() * 10);
-			c.dataset.scalePhase = String(rand() * 1000);
-			c.dataset.scaleAmp = String(0.03 + rand() * 0.05);
-			c.dataset.baseX = String(x);
-			c.dataset.baseY = String(y);
-			c.dataset.driftX = "0";
-			c.dataset.driftY = "0";
-			c.dataset.vx = String((rand() < 0.5 ? -1 : 1) * (3.6 + rand() * 9));
-			c.dataset.vy = String((rand() < 0.5 ? -1 : 1) * (2.7 + rand() * 7.2));
-			layer.appendChild(c);
+			return count;
 		}
-		const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-		let lastTime = 0;
-		function render(now) {
-			const time = now / 1000;
-			const dt = lastTime ? (now - lastTime) / 1000 : 0;
-			lastTime = now;
-			for (const r of polys) {
-				const t = time * r.drift;
-				const animated = r.ring.map((p) => {
-					const dx = p.amp * 2.2 * wobble(t * p.fx + p.phase);
-					const dy = p.amp * 2.2 * wobble(t * p.fy + p.phase + 33.3);
-					return { x: p.baseX + dx, y: p.baseY + dy };
+		let step = 0;
+		let lastUpdate = 0;
+		let lastStir = 0;
+		let idleSteps = 0;
+		let lastLogStep = -1;
+		let lastVisibleCount = 0;
+		let lastVisibleLog = 0;
+
+		function stir(reason = "periodic") {
+			const sprinkle = Math.max(6, Math.floor(grid.length * 0.004));
+			console.info("[PolygonHero] Stir", { reason, sprinkle });
+			for (let i = 0; i < sprinkle; i++) {
+				const x = (rand() * cols) | 0;
+				const y = (rand() * rows) | 0;
+				const pos = idx(x, y);
+				grid[pos] = 1;
+				colorIndex[pos] = (rand() * palette.length) | 0;
+				opacityMax[pos] = 0.15 + rand() * 0.4;
+				opacityPhase[pos] = rand() * 1000;
+				opacityRate[pos] = 0.02 + rand() * 0.06;
+				lifeLevel[pos] = 0;
+			}
+		}
+
+		function update() {
+			let changed = 0;
+			let aliveCount = 0;
+			for (let y = 0; y < rows; y++) {
+				for (let x = 0; x < cols; x++) {
+					const i = idx(x, y);
+					const alive = grid[i];
+					const neighbors = neighborCount(x, y);
+					let nextAlive = 0;
+					if (alive) {
+						nextAlive = neighbors === 2 || neighbors === 3 ? 1 : 0;
+					} else {
+						nextAlive = neighbors === 3 ? 1 : 0;
+					}
+					next[i] = nextAlive;
+					if (nextAlive !== alive) changed++;
+					if (nextAlive) {
+						aliveCount++;
+						if (!alive) {
+							colorIndex[i] = (rand() * palette.length) | 0;
+							opacityMax[i] = 0.15 + rand() * 0.4;
+							opacityPhase[i] = rand() * 1000;
+							opacityRate[i] = 0.02 + rand() * 0.06;
+							lifeLevel[i] = 0;
+						}
+					}
+				}
+			}
+
+			const temp = grid;
+			grid = next;
+			next = temp;
+			step += 1;
+
+			if (step % 1 === 0 && step !== lastLogStep) {
+				lastLogStep = step;
+				console.info("[PolygonHero] Step", {
+					step,
+					aliveCount,
+					changed,
+					idleSteps
 				});
-				r.path.setAttribute("d", pointsToPath(animated));
-				const opacityBase = Number(r.path.dataset.opacityBase);
-				const opacityPhase = Number(r.path.dataset.opacityPhase);
-				const opacityRate = Number(r.path.dataset.opacityRate);
-				const opacity =
-					opacityBase *
-					(0.65 + 0.35 * wobble(time * opacityRate + opacityPhase));
-				r.path.setAttribute("opacity", opacity.toFixed(3));
 			}
 
-			for (const node of layer.querySelectorAll("circle")) {
-				const ph = Number(node.dataset.phase);
-				const amp = Number(node.dataset.amp);
-				const scalePh = Number(node.dataset.scalePhase);
-				const scaleAmp = Number(node.dataset.scaleAmp);
-				const t = time * 0.0864;
-				const baseX = Number(node.dataset.baseX);
-				const baseY = Number(node.dataset.baseY);
-				let driftX = Number(node.dataset.driftX);
-				let driftY = Number(node.dataset.driftY);
-				let vx = Number(node.dataset.vx);
-				let vy = Number(node.dataset.vy);
-				if (dt) {
-					driftX += vx * dt;
-					driftY += vy * dt;
-				}
-				const dx = amp * 0.9 * wobble(t + ph) + driftX;
-				const dy = amp * 0.9 * wobble(t * 0.9 + ph + 10) + driftY;
-				const x = baseX + dx;
-				const y = baseY + dy;
-				const margin = 12;
-				const maxX = 1200 - margin;
-				const maxY = 320 - margin;
-				if (x < margin || x > maxX) {
-					vx *= -1;
-				}
-				if (y < margin || y > maxY) {
-					vy *= -1;
-				}
-				node.dataset.driftX = String(driftX);
-				node.dataset.driftY = String(driftY);
-				node.dataset.vx = String(vx);
-				node.dataset.vy = String(vy);
-				const scale = 1 + scaleAmp * 1.4 * wobble(t * 0.84 + scalePh);
-				node.setAttribute(
-					"transform",
-					`translate(${dx.toFixed(3)} ${dy.toFixed(3)}) scale(${scale.toFixed(4)})`
-				);
-				const opacityMax = Number(node.dataset.opacityMax);
-				const opacityPhase = Number(node.dataset.opacityPhase);
-				const opacityRate = Number(node.dataset.opacityRate);
-				const fade = (wobble(time * opacityRate + opacityPhase) + 1) / 2;
-				const opacity = opacityMax * fade;
-				node.setAttribute("opacity", opacity.toFixed(3));
+			if (changed < grid.length * 0.004) {
+				idleSteps++;
+			} else {
+				idleSteps = 0;
+			}
+
+			if (step % 90 === 0 || aliveCount < grid.length * 0.03 || idleSteps > 8) {
+				stir("threshold");
+				idleSteps = 0;
 			}
 		}
 
-		if (reduce) {
-			render(0);
-			return;
+		function render(now) {
+			ctx.fillStyle = background;
+			ctx.fillRect(0, 0, width, height);
+
+			const time = now / 1000;
+			const offsetX =
+				(Math.sin(time * 0.028) + 0.4 * Math.sin(time * 0.013 + 1.2)) *
+				cellSize *
+				0.9;
+			const offsetY =
+				(Math.cos(time * 0.02) + 0.35 * Math.sin(time * 0.011 + 2.4)) *
+				cellSize *
+				0.25;
+
+			const dt = Math.min(0.05, now ? now - (render.lastTime || now) : 0) / 1000;
+			render.lastTime = now;
+			let visibleCount = 0;
+			for (let y = 0; y < rows; y++) {
+				for (let x = 0; x < cols; x++) {
+					const i = idx(x, y);
+					const target = grid[i] ? 1 : 0;
+					const fadeInSpeed = 0.12;
+					const fadeOutSpeed = 0.03;
+					if (target) {
+						const fadeStep = 1 - Math.exp(-fadeInSpeed * dt);
+						lifeLevel[i] += (1 - lifeLevel[i]) * fadeStep;
+					} else {
+						const fadeStep = 1 - Math.exp(-fadeOutSpeed * dt);
+						lifeLevel[i] += (0 - lifeLevel[i]) * fadeStep;
+					}
+					const easedLevel = target ? Math.max(lifeLevel[i], 0.02) : lifeLevel[i];
+					if (easedLevel <= 0.02 && target === 0) continue;
+					visibleCount += 1;
+					const phase = opacityPhase[i];
+					const rate = opacityRate[i];
+					const maxOpacity = opacityMax[i];
+					const fade = (Math.sin(time * rate + phase) + 1) / 2;
+					const alpha = maxOpacity * fade * easedLevel;
+					ctx.globalAlpha = alpha;
+					ctx.fillStyle = palette[colorIndex[i]];
+					ctx.fillRect(
+						x * cellSize + offsetX,
+						y * cellSize + offsetY,
+						cellSize,
+						cellSize
+					);
+				}
+			}
+			ctx.globalAlpha = 1;
+			if (now - lastVisibleLog > 1000) {
+				lastVisibleLog = now;
+				console.info("[PolygonHero] Visible cells", {
+					visibleCount,
+					cols,
+					rows
+				});
+			}
+			if (lastVisibleCount && visibleCount < lastVisibleCount * 0.7) {
+				console.info("[PolygonHero] Visible drop", {
+					from: lastVisibleCount,
+					to: visibleCount
+				});
+			}
+			lastVisibleCount = visibleCount;
 		}
 
-		function animate(now) {
+		function tick(now) {
+			const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+			if (!reduce && now - lastUpdate > 1500) {
+				lastUpdate = now;
+				update();
+			}
+			if (!reduce && now - lastStir > 6000) {
+				lastStir = now;
+				stir("periodic");
+			}
+			if (reduce && step === 0) {
+				console.info("[PolygonHero] Reduced motion enabled");
+			}
 			render(now);
-			requestAnimationFrame(animate);
+			requestAnimationFrame(tick);
 		}
-		requestAnimationFrame(animate);
+
+		resize();
+		requestAnimationFrame(tick);
+		window.addEventListener("resize", resize);
 	}
 
 	if (document.readyState === "loading") {
