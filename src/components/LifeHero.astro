@@ -50,7 +50,7 @@
 		const root = document.querySelector("[data-polygons-root]");
 		const canvas = root?.querySelector("[data-life-canvas]");
 		if (!root || !canvas) {
-			console.warn("[PolygonHero] Missing root or canvas", { root, canvas });
+			console.warn("[LifeHero] Missing root or canvas", { root, canvas });
 			return;
 		}
 
@@ -61,7 +61,9 @@
 		let height = 0;
 		let cols = 0;
 		let rows = 0;
-		let cellSize = 12;
+		let cellWidth = 12;
+		let cellHeight = 12;
+		let cellBase = 12;
 		const fixedCols = 90;
 		const fixedRows = 24;
 		let currentGrid = [];
@@ -112,8 +114,9 @@
 
 			cols = fixedCols;
 			rows = fixedRows;
-			cellSize = Math.min(width / cols, height / rows);
-			cellSize = Math.max(6, cellSize);
+			cellWidth = width / cols;
+			cellHeight = height / rows;
+			cellBase = Math.max(6, Math.min(cellWidth, cellHeight));
 			if (currentGrid.length !== cols * rows) {
 				alloc();
 				seedRandom();
@@ -243,10 +246,10 @@
 					ctx.globalAlpha = alpha;
 					ctx.fillStyle = palette[colorIndex[i]];
 					ctx.fillRect(
-						x * cellSize + offsetX,
-						y * cellSize + offsetY,
-						cellSize,
-						cellSize
+						x * cellWidth + offsetX,
+						y * cellHeight + offsetY,
+						cellWidth,
+						cellHeight
 					);
 				}
 			}
@@ -259,11 +262,11 @@
 			const time = now / 1000;
 			const offsetX =
 				(Math.sin(time * 0.028) + 0.4 * Math.sin(time * 0.013 + 1.2)) *
-				cellSize *
+				cellBase *
 				0.9;
 			const offsetY =
 				(Math.cos(time * 0.02) + 0.35 * Math.sin(time * 0.011 + 2.4)) *
-				cellSize *
+				cellBase *
 				0.25;
 
 			const initialFade = Math.min(1, (now - startTime) / 3000);
