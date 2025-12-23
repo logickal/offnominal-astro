@@ -20,7 +20,7 @@
 	}
 
 	.ribbons-hero svg {
-		width: min(1200px, 96vw);
+		width: 90%;
 		height: auto;
 		border-radius: 18px;
 		overflow: hidden;
@@ -121,6 +121,8 @@
 		}
 		const polys = [];
 		const polyCount = 14;
+		let highlightRemaining = (rand() * 5) | 0;
+		let greenRemaining = 1 + ((rand() * 3) | 0);
 		for (let i = 0; i < polyCount; i++) {
 			const ring = makePoly({
 				cx: 600 + (rand() - 0.5) * 420,
@@ -133,7 +135,26 @@
 				"http://www.w3.org/2000/svg",
 				"path"
 			);
-			path.setAttribute("fill", rand() < 0.5 ? "#f2f2f2" : "#171717");
+			const remaining = polyCount - i;
+			let fill = rand() < 0.5 ? "#f2f2f2" : "#171717";
+			const useGreen =
+				greenRemaining > 0 && rand() < greenRemaining / remaining;
+			if (useGreen) {
+				greenRemaining -= 1;
+				fill = "#4C844A";
+			} else {
+				const useHighlight =
+					highlightRemaining > 0 &&
+					rand() < highlightRemaining / remaining;
+				if (useHighlight) {
+					highlightRemaining -= 1;
+					fill = "#E293E4";
+				}
+			}
+			path.setAttribute(
+				"fill",
+				fill
+			);
 			path.setAttribute("opacity", (0.12 + rand() * 0.32).toFixed(3));
 			path.setAttribute("stroke", rand() < 0.35 ? "#f2f2f2" : "none");
 			path.setAttribute(
