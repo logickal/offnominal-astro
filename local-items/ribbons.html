@@ -1,0 +1,180 @@
+<!doctype html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Procedural SVG Drift</title>
+    <style>
+        body {
+            margin: 0;
+            background: #0b0b0b;
+            display: grid;
+            place-items: center;
+            height: 100vh;
+        }
+
+        svg {
+            width: min(1200px, 96vw);
+            height: auto;
+            border-radius: 18px;
+            overflow: hidden;
+        }
+    </style>
+</head>
+
+<body>
+    <svg id="art" viewBox="0 0 1200 320" xmlns="http://www.w3.org/2000/svg">
+        <rect width="1200" height="320" fill="#0b0b0b" />
+        <g id="layer"></g>
+    </svg>
+
+    <script>
+        /* ---------- seeded RNG (repeatable) ---------- */
+        function mulberry32(seed) {
+            return function () {
+                let t = seed += 0x6D2B79F5;
+                t = Math.imul(t ^ (t >>> 15), t | 1);
+                t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+        const seed = (new URLSearchParams(location.search).get("seed") | 0) || 12345;
+        const rand = mulberry32(seed);
+
+        /* ---------- smooth wobble (cheap “noise”) ---------- */
+        function wobble(t) {
+            // layered sines => organic, continuous motion (no teleporting)
+            return (Math.sin(t) + 0.6 * Math.sin(t * 0.73 + 1.7) + 0.35 * Math.sin(t * 1.31 + 0.2)) / 1.95;
+        }
+
+        /* ---------- spline helpers ---------- */
+        function catmullRomToBezier(points, closed = false) {
+            // returns SVG "C ..." segments from points
+            const pts = points.slice();
+            if (closed) {
+                pts.unshift(points[points.length - 1]);
+                pts.push(points[0], points[1]);
+            } else {
+                pts.unshift(points[0]);
+                pts.push(points[points.length - 1]);
+            }
+
+            let d = `M ${points[0].x} ${points[0].y}`;
+            for (let i = 1; i < points.length; i++) {
+                const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2];
+                const c1x = p1.x + (p2.x - p0.x) / 6;
+                const c1y = p1.y + (p2.y - p0.y) / 6;
+                const c2x = p2.x - (p3.x - p1.x) / 6;
+                const c2y = p2.y - (p3.y - p1.y) / 6;
+                d += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
+            }
+            return d;
+        }
+
+        /* ---------- generate “ribbon” shapes ---------- */
+        function makeRibbon({ cx, cy, w, h, bumps = 10 }) {
+            // create top & bottom contours then close
+            const top = [];
+            const bot = [];
+            for (let i = 0; i <= bumps; i++) {
+                const u = i / bumps;
+                const x = cx + (u - 0.5) * w;
+                const yTop = cy - h * 0.5 + (rand() - 0.5) * h * 0.15;
+                const yBot = cy + h * 0.5 + (rand() - 0.5) * h * 0.15;
+                top.push({ x, y: yTop, phase: rand() * 1000, amp: 2 + rand() * 6 });
+                bot.push({ x, y: yBot, phase: rand() * 1000, amp: 2 + rand() * 6 });
+            }
+            // reverse bottom to close loop
+            const ring = top.concat(bot.reverse()).map(p => ({
+                baseX: p.x, baseY: p.y,
+                phase: p.phase,
+                amp: p.amp,
+                fx: 0.4 + rand() * 1.6,
+                fy: 0.4 + rand() * 1.6
+            }));
+            return ring;
+        }
+
+        function pointsToPath(points) {
+            const pts = points.map(p => ({ x: p.x, y: p.y }));
+            return catmullRomToBezier(pts, true) + " Z";
+        }
+
+        const svg = document.getElementById("art");
+        const layer = document.getElementById("layer");
+
+        const ribbons = [];
+        const ribbonCount = 6;
+        for (let i = 0; i < ribbonCount; i++) {
+            const ring = makeRibbon({
+                cx: 600 + (rand() - 0.5) * 200,
+                cy: 160 + (rand() - 0.5) * 60,
+                w: 900 + (rand() - 0.5) * 200,
+                h: 18 + rand() * 28,
+                bumps: 10 + (rand() * 8 | 0),
+            });
+
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("fill", rand() < 0.5 ? "#f2f2f2" : "#171717");
+            path.setAttribute("opacity", (0.15 + rand() * 0.28).toFixed(3));
+            path.setAttribute("stroke", rand() < 0.35 ? "#f2f2f2" : "none");
+            path.setAttribute("stroke-width", rand() < 0.35 ? (0.6 + rand() * 0.9).toFixed(2) : "0");
+
+            // stash state
+            ribbons.push({ ring, path, drift: 0.00007 + rand() * 0.00006 });
+            layer.appendChild(path);
+        }
+
+        // optional: a few “nodes”
+        for (let i = 0; i < 22; i++) {
+            const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            const x = 140 + rand() * 920;
+            const y = 60 + rand() * 200;
+            const r = 1.5 + rand() * 4.5;
+            c.setAttribute("cx", x);
+            c.setAttribute("cy", y);
+            c.setAttribute("r", r);
+            c.setAttribute("fill", "#f2f2f2");
+            c.setAttribute("opacity", (0.08 + rand() * 0.22).toFixed(3));
+            // animate via CSS transform (cheap)
+            c.style.transformBox = "fill-box";
+            c.style.transformOrigin = "center";
+            c.dataset.phase = String(rand() * 1000);
+            c.dataset.amp = String(2 + rand() * 10);
+            layer.appendChild(c);
+        }
+
+        /* ---------- animation ---------- */
+        const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        function animate(now) {
+            if (!reduce) {
+                for (const r of ribbons) {
+                    const t = now * r.drift;
+                    // compute animated points from base + wobble
+                    const animated = r.ring.map(p => {
+                        const dx = p.amp * wobble(t * p.fx + p.phase);
+                        const dy = p.amp * wobble(t * p.fy + p.phase + 33.3);
+                        return { x: p.baseX + dx, y: p.baseY + dy };
+                    });
+                    r.path.setAttribute("d", pointsToPath(animated));
+                }
+
+                // circles drift (CSS transform)
+                for (const node of layer.querySelectorAll("circle")) {
+                    const ph = Number(node.dataset.phase);
+                    const amp = Number(node.dataset.amp);
+                    const t = now * 0.00008;
+                    const dx = amp * 0.35 * wobble(t + ph);
+                    const dy = amp * 0.35 * wobble(t * 0.9 + ph + 10);
+                    node.style.transform = `translate(${dx}px, ${dy}px)`;
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+        requestAnimationFrame(animate);
+    </script>
+</body>
+
+</html>
