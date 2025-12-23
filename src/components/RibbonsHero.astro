@@ -123,6 +123,8 @@
 		const polyCount = 14;
 		let highlightRemaining = (rand() * 5) | 0;
 		let greenRemaining = 1 + ((rand() * 3) | 0);
+		let circleHighlightRemaining = (rand() * 5) | 0;
+		let circleGreenRemaining = 1 + ((rand() * 3) | 0);
 		for (let i = 0; i < polyCount; i++) {
 			const ring = makePoly({
 				cx: 600 + (rand() - 0.5) * 420,
@@ -174,15 +176,32 @@
 			const x = 140 + rand() * 920;
 			const y = 60 + rand() * 200;
 			const r = 1.5 + rand() * 4.5;
+			const circleRemaining = 22 - i;
+			let circleFill = "#f2f2f2";
+			const useCircleGreen =
+				circleGreenRemaining > 0 &&
+				rand() < circleGreenRemaining / circleRemaining;
+			if (useCircleGreen) {
+				circleGreenRemaining -= 1;
+				circleFill = "#4C844A";
+			} else {
+				const useCircleHighlight =
+					circleHighlightRemaining > 0 &&
+					rand() < circleHighlightRemaining / circleRemaining;
+				if (useCircleHighlight) {
+					circleHighlightRemaining -= 1;
+					circleFill = "#E293E4";
+				}
+			}
 			c.setAttribute("cx", x);
 			c.setAttribute("cy", y);
 			c.setAttribute("r", r);
-			c.setAttribute("fill", "#f2f2f2");
+			c.setAttribute("fill", circleFill);
 			c.setAttribute("opacity", (0.08 + rand() * 0.22).toFixed(3));
-			c.style.transformBox = "fill-box";
-			c.style.transformOrigin = "center";
 			c.dataset.phase = String(rand() * 1000);
 			c.dataset.amp = String(2 + rand() * 10);
+			c.dataset.scalePhase = String(rand() * 1000);
+			c.dataset.scaleAmp = String(0.03 + rand() * 0.05);
 			layer.appendChild(c);
 		}
 		const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -202,10 +221,16 @@
 			for (const node of layer.querySelectorAll("circle")) {
 				const ph = Number(node.dataset.phase);
 				const amp = Number(node.dataset.amp);
-				const t = time * 0.25;
-				const dx = amp * 0.45 * wobble(t + ph);
-				const dy = amp * 0.45 * wobble(t * 0.9 + ph + 10);
-				node.style.transform = `translate(${dx}px, ${dy}px)`;
+				const scalePh = Number(node.dataset.scalePhase);
+				const scaleAmp = Number(node.dataset.scaleAmp);
+				const t = time * 0.096;
+				const dx = amp * 0.35 * wobble(t + ph);
+				const dy = amp * 0.35 * wobble(t * 0.9 + ph + 10);
+				const scale = 1 + scaleAmp * wobble(t * 0.84 + scalePh);
+				node.setAttribute(
+					"transform",
+					`translate(${dx.toFixed(3)} ${dy.toFixed(3)}) scale(${scale.toFixed(4)})`
+				);
 			}
 		}
 
