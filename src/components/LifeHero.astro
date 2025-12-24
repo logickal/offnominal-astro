@@ -408,10 +408,10 @@
 					float dist = length(cell);
 					float edge = smoothstep(0.495, 0.492, dist);
 					vec2 offset = normalize(cell + 0.0001) * uIntensity * edge;
-					vec3 color = texture2D(uTexture, uv + offset).rgb;
-					float glass = smoothstep(0.0, 0.2, edge);
-					color += glass * 0.02;
-					gl_FragColor = vec4(color, 0.8);
+					vec3 base = texture2D(uTexture, uv).rgb;
+					vec3 displaced = texture2D(uTexture, uv + offset).rgb;
+					vec3 color = mix(base, displaced, edge * 0.65);
+					gl_FragColor = vec4(color, edge * 0.5);
 				}
 			`
 		});
