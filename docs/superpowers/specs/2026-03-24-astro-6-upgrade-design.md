@@ -63,6 +63,10 @@ Verify compatibility of existing dependencies:
 2. **Review breaking changes**
    - Check Astro 6.0 release notes and migration guide
    - Identify any code patterns that need updating
+   - **Decision tree for breaking changes:**
+     - If no breaking changes affect our usage → proceed to step 3
+     - If minor breaking changes (simple config updates, deprecated API replacements) → document fixes, proceed to step 3
+     - If major breaking changes (significant API rewrites, incompatible Tailwind integration) → evaluate rollback or alternative approach with user
 
 3. **Install dependencies**
    - Run `npm install` to update lock file and install Astro 6
@@ -88,12 +92,12 @@ Verify compatibility of existing dependencies:
 
 ### Success Criteria
 
-- [x] Dev server starts without errors
-- [x] Site renders correctly in browser
-- [x] LifeHero component with Three.js works as expected
-- [x] No console errors or warnings
-- [x] Production build succeeds
-- [x] Production preview works correctly
+- [ ] Dev server starts without errors
+- [ ] Site renders correctly in browser
+- [ ] LifeHero component with Three.js works as expected
+- [ ] No console errors or warnings
+- [ ] Production build succeeds
+- [ ] Production preview works correctly
 
 ### Rollback Plan
 
