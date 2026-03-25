@@ -2,6 +2,7 @@
 import Layout from "../layouts/Layout.astro";
 import LifeHero from "../components/LifeHero.astro";
 import NavLinks from "../components/NavLinks.astro";
+import Copyright from "../components/Copyright.astro";
 ---
 
 <Layout>
@@ -18,7 +19,7 @@ import NavLinks from "../components/NavLinks.astro";
 
 		<!-- Banner Bar (Bottom 1/3) -->
 		<div
-			class="h-[33.4%] w-full bg-offblack flex flex-col items-center px-4 text-center border-t border-primary/20"
+			class="h-[33.4%] w-full bg-offblack flex flex-col items-center px-4 text-center border-t border-primary/20 relative"
 		>
 			<NavLinks />
 			<h1
@@ -31,6 +32,7 @@ import NavLinks from "../components/NavLinks.astro";
 			>
 				Adventurous electronic music
 			</h3>
+			<Copyright />
 		</div>
 	</main>
 </Layout>
