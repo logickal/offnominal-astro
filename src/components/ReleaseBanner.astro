@@ -1,0 +1,39 @@
+---
+const microsite = "https://logickalmusic.com/biographene/";
+---
+
+<aside
+  aria-label="New release"
+  class="absolute inset-x-0 bottom-0 flex flex-col items-center justify-center gap-3 border-t border-white/10 bg-[#151218]/90 px-2 py-6 backdrop-blur-sm sm:flex-row sm:gap-6"
+>
+  <a
+    href={microsite}
+    class="group flex items-center gap-6 sm:gap-8"
+  >
+    <img
+      src="/images/biographene.webp"
+      alt=""
+      width="320"
+      height="320"
+      class="size-20 ring-1 ring-white/15 sm:size-24"
+    />
+    <div>
+      <p class="text-sm text-white/80">Logickal</p>
+      <p class="text-2xl font-semibold leading-tight group-hover:underline sm:text-3xl">
+        biographene <span aria-hidden="true" class="text-base text-[#93cbb5]">↗</span>
+      </p>
+      <p class="text-sm text-white/80">Out February 5, 2027</p>
+    </div>
+  </a>
+  <div class="flex flex-col items-center gap-2 text-sm font-semibold text-[#93cbb5] sm:items-start sm:border-l sm:border-white/20 sm:pl-6 md:text-base [&_a:hover]:underline">
+    <div class="flex gap-4">
+      <a href="https://www.youtube.com/watch?v=K17ZqxIOG0A">Watch the video</a>
+      <a href={microsite}>Visit the microsite</a>
+    </div>
+    <div class="flex items-center gap-4">
+      <span class="text-sm font-light text-white/80">Preorder on</span>
+      <a href="https://logickal.bandcamp.com/album/biographene">Bandcamp</a>
+      <a href="https://mirlo.space/logickal/release/biographene">Mirlo</a>
+    </div>
+  </div>
+</aside>
