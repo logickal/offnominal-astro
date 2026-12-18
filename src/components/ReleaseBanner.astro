@@ -1,5 +1,6 @@
 ---
 const microsite = "https://logickalmusic.com/biographene/";
+const newTab = { target: "_blank", rel: "noopener noreferrer" };
 ---
 
 <aside
@@ -7,6 +8,7 @@ const microsite = "https://logickalmusic.com/biographene/";
   class="absolute inset-x-0 bottom-0 flex flex-col items-center justify-center gap-3 border-t border-white/10 bg-[#151218]/90 px-2 py-6 backdrop-blur-sm sm:flex-row sm:gap-6"
 >
   <a
+    {...newTab}
     href={microsite}
     class="group flex items-center gap-6 sm:gap-8"
   >
@@ -27,13 +29,13 @@ const microsite = "https://logickalmusic.com/biographene/";
   </a>
   <div class="flex flex-col items-center gap-2 text-sm font-semibold text-[#93cbb5] sm:items-start sm:border-l sm:border-white/20 sm:pl-6 md:text-base [&_a:hover]:underline">
     <div class="flex gap-4">
-      <a href="https://www.youtube.com/watch?v=K17ZqxIOG0A">Watch the video</a>
-      <a href={microsite}>Visit the microsite</a>
+      <a {...newTab} href="https://www.youtube.com/watch?v=K17ZqxIOG0A">Watch the video</a>
+      <a {...newTab} href={microsite}>Visit the microsite</a>
     </div>
     <div class="flex items-center gap-4">
       <span class="text-sm font-light text-white/80">Preorder on</span>
-      <a href="https://logickal.bandcamp.com/album/biographene">Bandcamp</a>
-      <a href="https://mirlo.space/logickal/release/biographene">Mirlo</a>
+      <a {...newTab} href="https://logickal.bandcamp.com/album/biographene">Bandcamp</a>
+      <a {...newTab} href="https://mirlo.space/logickal/release/biographene">Mirlo</a>
     </div>
   </div>
 </aside>
